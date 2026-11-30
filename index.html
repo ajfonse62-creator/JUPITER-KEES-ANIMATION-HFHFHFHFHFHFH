@@ -1,0 +1,244 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Jupiter Keys 3D</title>
+    <style>
+        * { margin: 0; padding: 0; box-sizing: border-box; user-select: none; }
+        body { overflow: hidden; background: #14161b; font-family: Arial, sans-serif; color: #fff; }
+        canvas { display: block; }
+
+        /* ВЕРХНЯЯ ПАНЕЛЬ УЧАСТНИКОВ ИНЦИДЕНТА */
+        #crew-bar {
+            position: absolute;
+            top: 15px;
+            left: 50%;
+            transform: translateX(-50%);
+            display: flex;
+            gap: 12px;
+            background: rgba(20, 20, 25, 0.85);
+            padding: 10px 18px;
+            border: 1px solid #444;
+            border-radius: 10px;
+            z-index: 10;
+        }
+        .member {
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            cursor: pointer;
+            transition: transform 0.15s;
+            width: 72px;
+        }
+        .member:hover { transform: scale(1.08); }
+        .avatar {
+            width: 52px;
+            height: 52px;
+            border-radius: 8px;
+            border: 2px solid #888;
+            background: #2a2a30;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 24px;
+            overflow: hidden;
+        }
+        .avatar img { width: 100%; height: 100%; object-fit: cover; }
+        .member.mia .avatar { border-color: #cc3333; filter: grayscale(100%) brightness(60%); }
+        .member-name { margin-top: 5px; font-size: 12px; font-weight: bold; color: #eee; }
+        .member.mia .member-name { color: #ff5555; text-decoration: line-through; }
+
+        /* НИЖНЯЯ ПАНЕЛЬ ЗВУКОВ */
+        #bottom-panel {
+            position: absolute;
+            bottom: 20px;
+            left: 50%;
+            transform: translateX(-50%);
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            gap: 10px;
+            z-index: 10;
+            width: 90%;
+            max-width: 720px;
+        }
+        #subtitle-box {
+            background: rgba(15, 15, 20, 0.85);
+            border: 1px solid #444;
+            padding: 10px 18px;
+            font-size: 16px;
+            text-align: center;
+            width: 100%;
+            border-radius: 8px;
+        }
+        .sound-buttons { display: flex; flex-wrap: wrap; gap: 8px; justify-content: center; }
+        button {
+            background: #2b2b33;
+            border: 1px solid #666;
+            color: #fff;
+            padding: 9px 15px;
+            font-size: 14px;
+            font-weight: bold;
+            cursor: pointer;
+            border-radius: 6px;
+        }
+        button:hover { background: #444452; }
+    </style>
+</head>
+<body>
+
+    <!-- ВЕРХНЯЯ ПАНЕЛЬ С ИКОНКАМИ УЧАСТНИКОВ -->
+    <div id="crew-bar">
+        <div class="member" onclick="selectChar('caseoh')">
+            <div class="avatar">🍔</div>
+            <div class="member-name">CaseOh</div>
+        </div>
+        <div class="member" onclick="selectChar('speed')">
+            <div class="avatar">⚡</div>
+            <div class="member-name">Speed</div>
+        </div>
+        <div class="member mia" onclick="selectChar('kreek')">
+            <div class="avatar">🧢</div>
+            <div class="member-name">Kreek</div>
+        </div>
+        <div class="member mia" onclick="selectChar('jynxzi')">
+            <div class="avatar">🎧</div>
+            <div class="member-name">Jynxzi</div>
+        </div>
+        <div class="member" onclick="selectChar('joe')">
+            <div class="avatar">🕶️</div>
+            <div class="member-name">Joe</div>
+        </div>
+    </div>
+
+    <!-- ВШИТЫЕ АУДИО-ФАЙЛЫ (ПРОСТО ЗАМЕНИ ССЫЛКИ В src="..." НА СВОИ MP3) -->
+    <audio id="snd-siren" src="sounds/siren.mp3"></audio>
+    <audio id="snd-keys" src="sounds/keys.mp3"></audio>
+    <audio id="snd-shot" src="sounds/shot.mp3"></audio>
+    <audio id="snd-scream" src="sounds/scream.mp3"></audio>
+    <audio id="snd-caseoh" src="sounds/caseoh.mp3"></audio>
+    <audio id="snd-speed" src="sounds/speed.mp3"></audio>
+    <audio id="snd-kreek" src="sounds/kreek.mp3"></audio>
+    <audio id="snd-jynxzi" src="sounds/jynxzi.mp3"></audio>
+    <audio id="snd-joe" src="sounds/joe.mp3"></audio>
+
+    <!-- НИЖНЯЯ ПАНЕЛЬ КНОПОК ЗВУКА -->
+    <div id="bottom-panel">
+        <div id="subtitle-box">Нажми на участника сверху или кнопку звука снизу</div>
+        <div class="sound-buttons">
+            <button onclick="playAudio('snd-siren', '🚨 Тревога отсека!')">🚨 Тревога</button>
+            <button onclick="playAudio('snd-keys', '🔑 Слышен звон ключей!')">🔑 Ключи</button>
+            <button onclick="playAudio('snd-shot', '🔫 Выстрел в коридоре!')">🔫 Выстрел</button>
+            <button onclick="playAudio('snd-scream', '😱 Крик!')">😱 Крик</button>
+        </div>
+    </div>
+    <!-- ВШИТЫЙ В HTML 3D-ДВИЖОК И ЛОГИКА ЗВУКОВ -->
+    <script src="https://cloudflare.com"></script>
+    <script src="https://jsdelivr.net"></script>
+    <script>
+        const scene = new THREE.Scene();
+        scene.background = new THREE.Color(0x16181d);
+        scene.fog = new THREE.Fog(0x16181d, 15, 55);
+
+        const camera = new THREE.PerspectiveCamera(60, window.innerWidth / window.innerHeight, 0.1, 1000);
+        camera.position.set(0, 5, 14);
+
+        const renderer = new THREE.WebGLRenderer({ antialias: true });
+        renderer.setSize(window.innerWidth, window.innerHeight);
+        document.body.appendChild(renderer.domElement);
+
+        const controls = new THREE.OrbitControls(camera, renderer.domElement);
+        controls.enableDamping = true;
+
+        scene.add(new THREE.AmbientLight(0xffffff, 0.5));
+        const light = new THREE.DirectionalLight(0xffffff, 0.85);
+        light.position.set(8, 15, 10);
+        scene.add(light);
+
+        // Пол и стены 3D-отсека
+        const floor = new THREE.Mesh(new THREE.BoxGeometry(16, 0.5, 30), new THREE.MeshStandardMaterial({ color: 0x2c303a }));
+        floor.position.y = -0.25;
+        scene.add(floor);
+
+        const wallMat = new THREE.MeshStandardMaterial({ color: 0x3b404e });
+        const wallL = new THREE.Mesh(new THREE.BoxGeometry(0.5, 6, 30), wallMat); wallL.position.set(-8, 3, 0);
+        const wallR = new THREE.Mesh(new THREE.BoxGeometry(0.5, 6, 30), wallMat); wallR.position.set(8, 3, 0);
+        const wallB = new THREE.Mesh(new THREE.BoxGeometry(16, 6, 0.5), wallMat); wallB.position.set(0, 3, -15);
+        scene.add(wallL, wallR, wallB);
+
+        // 3D-фигурки участников
+        const chars = {};
+        function addChar(id, x, color, w = 1) {
+            const g = new THREE.Group();
+            const legs = new THREE.Mesh(new THREE.BoxGeometry(0.65 * w, 1.3, 0.4), new THREE.MeshStandardMaterial({ color: 0x1a1a1a }));
+            legs.position.y = 0.65;
+            const body = new THREE.Mesh(new THREE.BoxGeometry(0.85 * w, 1.25, 0.5), new THREE.MeshStandardMaterial({ color: color }));
+            body.position.y = 1.9;
+            const head = new THREE.Mesh(new THREE.BoxGeometry(0.55, 0.55, 0.55), new THREE.MeshStandardMaterial({ color: 0xe0ac69 }));
+            head.position.y = 2.85;
+            g.add(legs, body, head);
+            g.position.set(x, 0, 2);
+            scene.add(g);
+            chars[id] = g;
+        }
+        addChar('caseoh', -4.5, 0x2b579a, 1.5);
+        addChar('speed',  -2.2, 0xb82525, 0.95);
+        addChar('kreek',   0,   0x2874a6, 0.95);
+        addChar('jynxzi',  2.2, 0xd0d3d4, 1.0);
+        addChar('joe',     4.5, 0x333333, 1.0);
+
+        // 3D-ключи
+        const keyMat = new THREE.MeshStandardMaterial({ color: 0xd4af37, metalness: 0.7, roughness: 0.3 });
+        const keys = [];
+        for (let i = 0; i < 6; i++) {
+            const k = new THREE.Group();
+            const ring = new THREE.Mesh(new THREE.TorusGeometry(0.4, 0.1, 8, 16), keyMat);
+            const shaft = new THREE.Mesh(new THREE.CylinderGeometry(0.08, 0.08, 1.2, 8), keyMat);
+            shaft.position.y = -0.85;
+            k.add(ring, shaft);
+            k.position.set((i - 2.5) * 2.2, 3.8, -3);
+            scene.add(k);
+            keys.push(k);
+        }
+
+        // Управление вшитыми тегами <audio>
+        function playAudio(audioId, text) {
+            document.getElementById('subtitle-box').innerText = text;
+            document.querySelectorAll('audio').forEach(a => { a.pause(); a.currentTime = 0; });
+            const el = document.getElementById(audioId);
+            if (el) el.play().catch(() => {});
+        }
+
+        function selectChar(name) {
+            chars[name].position.y = 1.0;
+            setTimeout(() => { chars[name].position.y = 0; }, 250);
+            const info = {
+                caseoh: "CaseOh — держит оборону",
+                speed:  "IShowSpeed — бежит по коридору",
+                kreek:  "KreekCraft — пропал без вести",
+                jynxzi: "Jynxzi — пропал без вести",
+                joe:    "Joe — выживший свидетель"
+            };
+            playAudio('snd-' + name, info[name]);
+        }
+
+        function animate() {
+            requestAnimationFrame(animate);
+            keys.forEach((k, i) => {
+                k.rotation.y += 0.03;
+                k.position.y = 3.8 + Math.sin(Date.now() * 0.003 + i) * 0.25;
+            });
+            controls.update();
+            renderer.render(scene, camera);
+        }
+        animate();
+
+        window.addEventListener('resize', () => {
+            camera.aspect = window.innerWidth / window.innerHeight;
+            camera.updateProjectionMatrix();
+            renderer.setSize(window.innerWidth, window.innerHeight);
+        });
+    </script>
+</body>
+</html>
